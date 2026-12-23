@@ -35,12 +35,13 @@ strip = "debuginfo"
 ### dependencies
 
 [dependencies]
-cgmath = { version = "0.18.0", features = ["serde"] }
-rand = "0.8.5"
-bevy = { version = "0.16", features = ["dynamic_linking"] }
-bevy_panorbit_camera = { version = "0.27", features = ["bevy_egui"] }
-bevy_picking = "0.16"
-bevy_egui = "0.35"
-ron = "0.10.1"
-serde = "1.0.219"
-notify = "8.2.0"
+cgmath = { version = "0.18", features = ["serde"] }
+rand = "0.10"
+bevy = { version = "0.17", features = ["dynamic_linking"] }
+bevy_panorbit_camera = { version = "0.33", features = ["bevy_egui"] }
+bevy_picking = "0.17"
+bevy_egui = "0.38"
+bevy_mesh = "0.17"
+ron = "0.12.3"
+serde = "1.0.230"
+notify = "9.0.1"

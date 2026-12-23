@@ -2,12 +2,12 @@ use bevy::prelude::*;
 
 use crate::{
     engine::{
-        cell_events::{CellDifferentiateEvent, CellDivideEvent},
+        cell_events::{CellDifferentiation, CellDivision},
         state::{ApplicationState, RunningState, SimulationTime},
     },
     model::{
         cell::Cell,
-        hormone::{HormoneFlowEvent, Phytohormones},
+        hormone::Phytohormones,
         tissue::{Tissue, TissueType},
     },
     shared::{
@@ -62,20 +62,13 @@ pub fn update(
         &OverlappingCells<f32>,
     )>,
     tissue_query: Query<&Tissue>,
-    mut divide_event_writer: EventWriter<CellDivideEvent>,
-    mut differentiate_event_writer: EventWriter<CellDifferentiateEvent>,
     sim_time: Res<SimulationTime>,
-    mut flow_events: EventWriter<HormoneFlowEvent>,
+    mut commands: Commands
 ) {
     // update cell volume and hormones
     for (_, mut transform, mut cell, mut info, overlapping_cells) in &mut cell_query {
         let new_volume = cell.update_size(sim_time.elapsed);
-        cell.simulate_hormones(
-            sim_time.delta_secs,
-            &info,
-            overlapping_cells,
-            &mut flow_events,
-        );
+        cell.simulate_hormones(sim_time.delta_secs, &info, overlapping_cells, &mut commands);
         info.update(overlapping_cells, new_volume);
         transform.translation = point_to_bevy_vec3(&info.position);
         transform.scale.x = info.radius;
@@ -97,7 +90,7 @@ pub fn update(
                             > growing_config.divide_min_volume_percent / 100.
                                 * tissue.config.max_cell_volume
                     {
-                        divide_event_writer.write(CellDivideEvent { parent: entity });
+                        commands.trigger(CellDivision { entity });
                     }
                 }
                 TissueType::Parenchyma => {
@@ -114,7 +107,7 @@ pub fn update(
         match tissue_type {
             TissueType::Meristem => {
                 if cell.auxin_level() < 0.2 {
-                    differentiate_event_writer.write(CellDifferentiateEvent { cell: entity });
+                    commands.trigger(CellDifferentiation { entity });
                 }
             }
             TissueType::Parenchyma => {

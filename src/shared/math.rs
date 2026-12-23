@@ -1,4 +1,4 @@
-use std::{f64, i16, iter::Sum};
+use std::{f64, iter::Sum};
 
 use bevy::math::Vec3;
 use cgmath::{BaseFloat, InnerSpace, Point3, Vector3};

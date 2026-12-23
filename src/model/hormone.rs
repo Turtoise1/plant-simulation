@@ -1,4 +1,4 @@
-use bevy::ecs::{entity::Entity, event::Event};
+use bevy::ecs::{entity::Entity, event::EntityEvent};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Phytohormones {
@@ -19,8 +19,8 @@ impl Phytohormones {
     }
 }
 
-#[derive(Event, Debug, Clone)]
-pub struct HormoneFlowEvent {
-    pub target_cell: Entity,
+#[derive(EntityEvent, Debug, Clone)]
+pub struct CellHormoneFlow {
+    pub entity: Entity,
     pub amount: Phytohormones,
 }

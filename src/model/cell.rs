@@ -1,9 +1,9 @@
-use bevy::ecs::{component::Component, entity::Entity, event::EventWriter};
-use std::f32::{self, consts::E};
+use bevy::ecs::{component::Component, entity::Entity, system::Commands};
+use std::f32::consts::E;
 
 use crate::{
     model::{
-        hormone::{HormoneFlowEvent, Phytohormones},
+        hormone::{CellHormoneFlow, Phytohormones},
         tissue::TissueConfig,
     },
     shared::{cell::CellInformation, math, overlapping_cells::OverlappingCells},
@@ -53,7 +53,7 @@ impl Cell {
         sim_delta_secs: f32,
         info: &CellInformation<f32>,
         overlapping_cells: &OverlappingCells<f32>,
-        flow_events: &mut EventWriter<HormoneFlowEvent>,
+        commands: &mut Commands,
     ) {
         // auxin production
         let production = self.tissue_config.auxin_production_rate;
@@ -75,8 +75,8 @@ impl Cell {
             let gradient = self.auxin_level() - other_hormones.auxin_level;
             let flux = self.tissue_config.diffusion_factor * gradient * sim_delta_secs; // TODO more flux the more they overlap
             self.hormones.auxin_level -= flux;
-            flow_events.write(HormoneFlowEvent {
-                target_cell: *other_entity,
+            commands.trigger(CellHormoneFlow {
+                entity: *other_entity,
                 amount: Phytohormones {
                     auxin_level: flux,
                     cytokinin_level: 0.,
@@ -105,8 +105,8 @@ impl Cell {
                         let flux = rate * sim_delta_secs * distance; // TODO more flux the more they overlap
                         if self.auxin_level() >= flux {
                             self.hormones.auxin_level -= flux;
-                            flow_events.write(HormoneFlowEvent {
-                                target_cell: *other_entity,
+                            commands.trigger(CellHormoneFlow {
+                                entity: *other_entity,
                                 amount: Phytohormones {
                                     auxin_level: flux,
                                     cytokinin_level: 0.,

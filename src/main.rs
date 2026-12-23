@@ -4,7 +4,7 @@ use cgmath::Point3;
 use engine::{
     camera::spawn_camera,
     gui,
-    selection::{self, SelectCellEvent, SelectTissueEvent, Selected},
+    selection::{self, Selected},
     simulation,
     state::{handle_tab_to_switch_modes, ApplicationStatePlugin},
 };
@@ -14,11 +14,11 @@ use model::tissue::{self, Tissue, TissueType};
 
 use crate::{
     engine::{
-        cell_events::{self, CellDifferentiateEvent, CellDivideEvent, CellSpawnEvent},
-        state::{self, ApplicationStateChanged, PlantState},
+        cell_events::{self, TissueSpawnsCell},
+        state::{self, PlantState},
     },
     model::{
-        hormone::{HormoneFlowEvent, Phytohormones},
+        hormone::Phytohormones,
         organ::{Organ, OrganConfig, OrganType},
     },
 };
@@ -35,11 +35,7 @@ pub fn spawn_light(mut commands: Commands) {
     ));
 }
 
-pub fn spawn_cells(
-    mut spawn_events: EventWriter<CellSpawnEvent>,
-    mut commands: Commands,
-    plant_state: Res<PlantState>,
-) {
+pub fn spawn_cells(mut commands: Commands, plant_state: Res<PlantState>) {
     let stem = Organ::new(OrganType::Stem, OrganConfig::new());
     let stem_entity = commands.spawn((stem, Selected(false))).id();
     let meristem = Tissue::new(
@@ -53,28 +49,28 @@ pub fn spawn_cells(
     let meristem_entity = commands.spawn((meristem, Selected(false))).id();
     let mut hormones = Phytohormones::new();
     hormones.auxin_level = 0.6;
-    spawn_events.write(CellSpawnEvent {
+    commands.trigger(TissueSpawnsCell {
         position: Point3::new(0.5, 0.0, 0.0),
         radius: 0.8,
-        tissue: meristem_entity,
+        entity: meristem_entity,
         hormones: hormones.clone(),
     });
-    spawn_events.write(CellSpawnEvent {
+    commands.trigger(TissueSpawnsCell {
         position: Point3::new(-0.5, 0.0, 0.0),
         radius: 1.,
-        tissue: meristem_entity,
+        entity: meristem_entity,
         hormones: hormones.clone(),
     });
-    spawn_events.write(CellSpawnEvent {
+    commands.trigger(TissueSpawnsCell {
         position: Point3::new(0.0, 0.0, 0.5),
         radius: 0.75,
-        tissue: meristem_entity,
+        entity: meristem_entity,
         hormones: hormones.clone(),
     });
-    spawn_events.write(CellSpawnEvent {
+    commands.trigger(TissueSpawnsCell {
         position: Point3::new(0.0, 0.0, -0.5),
         radius: 1.,
-        tissue: meristem_entity,
+        entity: meristem_entity,
         hormones: hormones.clone(),
     });
 }
@@ -88,13 +84,6 @@ fn main() {
             EguiPlugin::default(),
         ))
         .add_plugins(ApplicationStatePlugin)
-        .add_event::<ApplicationStateChanged>()
-        .add_event::<CellDivideEvent>()
-        .add_event::<CellDifferentiateEvent>()
-        .add_event::<CellSpawnEvent>()
-        .add_event::<SelectCellEvent>()
-        .add_event::<SelectTissueEvent>()
-        .add_event::<HormoneFlowEvent>()
         .add_systems(
             Startup,
             (
@@ -114,19 +103,17 @@ fn main() {
                 simulation::update_simulation_time,
                 simulation::update,
                 handle_tab_to_switch_modes,
-                cell_events::handle_cell_division_events,
-                cell_events::handle_cell_differentiation_events,
-                cell_events::handle_cell_spawn_event,
-                cell_events::handle_hormone_flow_events,
-                selection::handle_select_cell_event,
-                selection::handle_select_tissue_event,
-                selection::handle_application_state_changed_event,
             ),
         )
-        .add_systems(
-            PostUpdate,
-            (simulation::post_update, tissue::update_central_cell),
-        )
+        .add_systems(PostUpdate, simulation::post_update)
         .add_systems(EguiPrimaryContextPass, gui::show_gui)
+        .add_observer(tissue::update_central_cell)
+        .add_observer(cell_events::handle_cell_division_events)
+        .add_observer(cell_events::handle_cell_differentiation_events)
+        .add_observer(cell_events::handle_cell_spawn_event)
+        .add_observer(cell_events::handle_hormone_flow_events)
+        .add_observer(selection::handle_select_cell_event)
+        .add_observer(selection::handle_select_tissue_event)
+        .add_observer(selection::handle_application_state_changed_event)
         .run();
 }

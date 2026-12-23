@@ -1,20 +1,13 @@
+use std::fmt::Debug;
+
 use bevy::{
-    asset::{Assets, Handle},
-    color::{
-        palettes::{css::WHITE, tailwind::YELLOW_300},
-        Color,
-    },
-    ecs::{
-        component::Component,
-        entity::Entity,
-        event::{Event, EventReader, EventWriter},
-        observer::Trigger,
-        query::{With, Without},
-        system::{Query, Res, ResMut},
-    },
-    pbr::{MeshMaterial3d, StandardMaterial},
+    asset::{Assets, Handle}, color::{
+        Color, palettes::{css::WHITE, tailwind::YELLOW_300},
+    }, ecs::{
+        component::Component, entity::Entity, event::EntityEvent, observer::On, query::{With, Without}, system::{Commands, Query, Res, ResMut},
+    }, pbr::{MeshMaterial3d, StandardMaterial},
 };
-use bevy_picking::events::{Click, Pointer};
+use bevy_picking::events::{Pointer, Release};
 
 use crate::{
     engine::state::{ApplicationStateChanged, RunningState},
@@ -26,73 +19,71 @@ use super::state::{ApplicationState, Level};
 #[derive(Component)]
 pub struct Selected(pub bool);
 
-#[derive(Event)]
-pub struct SelectCellEvent {
-    pub target_cell: Entity,
+#[derive(EntityEvent)]
+pub struct SelectCell {
+    pub entity: Entity,
 }
-#[derive(Event)]
-pub struct SelectTissueEvent {
-    pub target_tissue: Entity,
+#[derive(EntityEvent)]
+pub struct SelectTissue {
+    pub entity: Entity,
 }
 
 /// Returns an observer that updates the entity's material to the one specified.
 pub fn selection_on_mouse_released(
-    click: Trigger<Pointer<Click>>,
+    click: On<Pointer<Release>>,
     state: Res<ApplicationState>,
-    mut select_cell_ew: EventWriter<SelectCellEvent>,
-    mut select_tissue_ew: EventWriter<SelectTissueEvent>,
     mut cell_query: Query<&Cell>,
+    mut commands: Commands
 ) {
     match &*state {
         ApplicationState::Running(RunningState {
             level: Level::Cells,
             ..
         }) => {
-            select_cell_ew.write(SelectCellEvent {
-                target_cell: click.target,
+            commands.trigger(SelectCell {
+                entity: click.event_target(),
             });
         }
         ApplicationState::Running(RunningState {
             level: Level::Tissues,
             ..
         }) => {
-            let bio_cell = cell_query.get_mut(click.target).unwrap();
-            select_tissue_ew.write(SelectTissueEvent {
-                target_tissue: bio_cell.tissue(),
+            let bio_cell = cell_query.get_mut(click.event_target()).unwrap();
+            commands.trigger(SelectTissue {
+                entity: bio_cell.tissue(),
             });
         }
     }
 }
 
 pub fn handle_select_cell_event(
-    mut select_events: EventReader<SelectCellEvent>,
+    on_select_cell: On<SelectCell>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut cell_query: Query<(&mut MeshMaterial3d<StandardMaterial>, &mut Selected)>,
     app_state: Res<ApplicationState>,
 ) {
     let selected_matl = materials.add(Color::from(YELLOW_300));
     let default_matl = materials.add(Color::from(WHITE));
-    for select in select_events.read() {
-        let (mut material, mut cell_selected) = cell_query.get_mut(select.target_cell).unwrap();
-        cell_selected.0 = !cell_selected.0;
-        match &*app_state {
-            ApplicationState::Running(RunningState {
-                level: Level::Cells,
-                ..
-            }) => {
-                if cell_selected.0 {
-                    material.0 = selected_matl.clone();
-                } else {
-                    material.0 = default_matl.clone();
-                }
+    let cell = on_select_cell.event().entity;
+    let (mut material, mut cell_selected) = cell_query.get_mut(cell).unwrap();
+    cell_selected.0 = !cell_selected.0;
+    match &*app_state {
+        ApplicationState::Running(RunningState {
+            level: Level::Cells,
+            ..
+        }) => {
+            if cell_selected.0 {
+                material.0 = selected_matl.clone();
+            } else {
+                material.0 = default_matl.clone();
             }
-            _ => {}
         }
+        _ => {}
     }
 }
 
 pub fn handle_select_tissue_event(
-    mut select_events: EventReader<SelectTissueEvent>,
+    on_select_tissue: On<SelectTissue>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut cell_query: Query<&mut MeshMaterial3d<StandardMaterial>, With<Cell>>,
     mut tissue_query: Query<(&Tissue, &mut Selected), Without<Cell>>,
@@ -100,43 +91,34 @@ pub fn handle_select_tissue_event(
 ) {
     let selected_matl = materials.add(Color::from(YELLOW_300));
     let default_matl = materials.add(Color::from(WHITE));
-    for select in select_events.read() {
-        let (tissue, mut tissue_selected) = tissue_query.get_mut(select.target_tissue).unwrap();
-        tissue_selected.0 = !tissue_selected.0;
-        match &*app_state {
-            ApplicationState::Running(RunningState {
-                level: Level::Tissues,
-                ..
-            }) => {
-                for cell_entity in tissue.cell_refs.clone() {
-                    let mut cell_material = cell_query.get_mut(cell_entity).unwrap();
-                    if tissue_selected.0 {
-                        cell_material.0 = selected_matl.clone();
-                    } else {
-                        cell_material.0 = default_matl.clone();
-                    }
+    let select_tissue = on_select_tissue.event();
+    let (tissue, mut tissue_selected) = tissue_query.get_mut(select_tissue.entity).unwrap();
+    tissue_selected.0 = !tissue_selected.0;
+    match &*app_state {
+        ApplicationState::Running(RunningState {
+            level: Level::Tissues,
+            ..
+        }) => {
+            for cell_entity in tissue.cell_refs.clone() {
+                let mut cell_material = cell_query.get_mut(cell_entity).unwrap();
+                if tissue_selected.0 {
+                    cell_material.0 = selected_matl.clone();
+                } else {
+                    cell_material.0 = default_matl.clone();
                 }
             }
-            _ => {}
         }
+        _ => {}
     }
 }
 
 pub fn handle_application_state_changed_event(
-    mut change_reader: EventReader<ApplicationStateChanged>,
+    _on_change: On<ApplicationStateChanged>, // run only on change
     mut materials: ResMut<Assets<StandardMaterial>>,
-    cell_query: Query<(
-        &mut MeshMaterial3d<StandardMaterial>,
-        &Selected,
-        &Cell,
-    )>,
+    cell_query: Query<(&mut MeshMaterial3d<StandardMaterial>, &Selected, &Cell)>,
     tissue_query: Query<&Selected, With<Tissue>>,
     app_state: Res<ApplicationState>,
 ) {
-    if change_reader.is_empty() {
-        return;
-    };
-    change_reader.clear();
     let selected_matl = materials.add(Color::from(YELLOW_300));
     let default_matl = materials.add(Color::from(WHITE));
     match &*app_state {
@@ -170,16 +152,12 @@ pub fn handle_application_state_changed_event(
 }
 
 /// Returns an observer that updates the entity's material to the one specified.
-pub fn update_material_on<E>(
+pub fn update_material_on<E: EntityEvent + Debug>(
     on_selected_material: Handle<StandardMaterial>,
     on_not_selected_material: Handle<StandardMaterial>,
 ) -> impl Fn(
-    Trigger<E>,
-    Query<(
-        &mut MeshMaterial3d<StandardMaterial>,
-        &Selected,
-        &Cell,
-    )>,
+    On<E>,
+    Query<(&mut MeshMaterial3d<StandardMaterial>, &Selected, &Cell)>,
     Query<&Selected, With<Tissue>>,
     Res<ApplicationState>,
 ) {
@@ -187,7 +165,8 @@ pub fn update_material_on<E>(
     // versions of this observer, each triggered by a different event and with a different hardcoded
     // material. Instead, the event type is a generic, and the material is passed in.
     move |trigger, mut cell_query, tissue_query, app_state| {
-        if let Ok((mut material, cell_selected, cell)) = cell_query.get_mut(trigger.target()) {
+        if let Ok((mut material, cell_selected, cell)) = cell_query.get_mut(trigger.observer())
+        {
             let selected;
             match &*app_state {
                 ApplicationState::Running(RunningState {
