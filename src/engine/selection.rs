@@ -165,7 +165,7 @@ pub fn update_material_on<E: EntityEvent + Debug>(
     // versions of this observer, each triggered by a different event and with a different hardcoded
     // material. Instead, the event type is a generic, and the material is passed in.
     move |trigger, mut cell_query, tissue_query, app_state| {
-        if let Ok((mut material, cell_selected, cell)) = cell_query.get_mut(trigger.observer())
+        if let Ok((mut material, cell_selected, cell)) = cell_query.get_mut(trigger.event_target())
         {
             let selected;
             match &*app_state {
