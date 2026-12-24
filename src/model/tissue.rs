@@ -12,7 +12,10 @@ use bevy::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    engine::{cell_events::TissueSpawnsCell, state::PlantState},
+    engine::{
+        cell_events::CellSpawned,
+        state::PlantState,
+    },
     model::organ::Organ,
     shared::{cell::CellInformation, math::point_to_bevy_vec3},
 };
@@ -75,37 +78,36 @@ impl Tissue {
 }
 
 pub fn update_central_cell(
-    _tissue_spawns_cell: On<TissueSpawnsCell>, // run only on new cell spawns
+    on_cell_spawned: On<CellSpawned>, // run only on new cell spawns
     mut plant_state: ResMut<PlantState>,
     organ_query: Query<&Organ>,
     tissue_query: Query<&Tissue>,
     cell_query: Query<&CellInformation<f32>>,
 ) {
-    for tissue in tissue_query.iter() {
-        let organ = organ_query.get(tissue.organ_ref).unwrap();
-        // get tissue from plant state to update globally
-        let tissue_config = plant_state
-            .tissue_config_mut(&organ.kind, &tissue.kind)
-            .unwrap();
+    let tissue = tissue_query.get(on_cell_spawned.tissue).unwrap();
+    let organ = organ_query.get(tissue.organ_ref).unwrap();
+    // get tissue from plant state to update globally
+    let tissue_config = plant_state
+        .tissue_config_mut(&organ.kind, &tissue.kind)
+        .unwrap();
 
-        let cell_refs_clone = tissue.cell_refs.clone();
-        if let Some(growing_config) = &mut tissue_config.growing_config {
-            let central_cell = cell_refs_clone.iter().max_by(|&&a, &&b| {
-                let pos_a = point_to_bevy_vec3(&cell_query.get(a).unwrap().position);
-                let pos_b = point_to_bevy_vec3(&cell_query.get(b).unwrap().position);
-                growing_config
-                    .growing_direction
-                    .dot(pos_a)
-                    .partial_cmp(&growing_config.growing_direction.dot(pos_b))
-                    .unwrap()
-            });
-            if let Some(central_cell) = central_cell {
-                growing_config.central_cell = Some((
-                    *central_cell,
-                    cell_query.get(*central_cell).unwrap().clone(),
-                ));
-                plant_state.set_changed_from_ui(true);
-            }
+    let cell_refs_clone = tissue.cell_refs.clone();
+    if let Some(growing_config) = &mut tissue_config.growing_config {
+        let central_cell = cell_refs_clone.iter().max_by(|&&a, &&b| {
+            let pos_a = point_to_bevy_vec3(&cell_query.get(a).unwrap().position);
+            let pos_b = point_to_bevy_vec3(&cell_query.get(b).unwrap().position);
+            growing_config
+                .growing_direction
+                .dot(pos_a)
+                .partial_cmp(&growing_config.growing_direction.dot(pos_b))
+                .unwrap()
+        });
+        if let Some(central_cell) = central_cell {
+            growing_config.central_cell = Some((
+                *central_cell,
+                cell_query.get(*central_cell).unwrap().clone(),
+            ));
+            plant_state.set_changed_from_ui(true);
         }
     }
 }

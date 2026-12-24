@@ -1,13 +1,22 @@
 use std::fmt::Debug;
 
 use bevy::{
-    asset::{Assets, Handle}, color::{
-        Color, palettes::{css::WHITE, tailwind::YELLOW_300},
-    }, ecs::{
-        component::Component, entity::Entity, event::EntityEvent, observer::On, query::{With, Without}, system::{Commands, Query, Res, ResMut},
-    }, pbr::{MeshMaterial3d, StandardMaterial},
+    asset::{Assets, Handle},
+    color::{
+        palettes::{css::WHITE, tailwind::YELLOW_300},
+        Color,
+    },
+    ecs::{
+        component::Component,
+        entity::Entity,
+        event::EntityEvent,
+        observer::On,
+        query::{With, Without},
+        system::{Commands, Query, Res, ResMut},
+    },
+    pbr::{MeshMaterial3d, StandardMaterial},
 };
-use bevy_picking::events::{Pointer, Release};
+use bevy_picking::events::PointerRelease;
 
 use crate::{
     engine::state::{ApplicationStateChanged, RunningState},
@@ -30,10 +39,10 @@ pub struct SelectTissue {
 
 /// Returns an observer that updates the entity's material to the one specified.
 pub fn selection_on_mouse_released(
-    click: On<Pointer<Release>>,
+    click: On<PointerRelease>,
     state: Res<ApplicationState>,
     mut cell_query: Query<&Cell>,
-    mut commands: Commands
+    mut commands: Commands,
 ) {
     match &*state {
         ApplicationState::Running(RunningState {

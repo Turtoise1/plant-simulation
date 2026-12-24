@@ -7,13 +7,13 @@ use bevy::{
         observer::On,
         system::{Commands, Query, Res, ResMut},
     },
-    math::primitives::Sphere,
     pbr::{MeshMaterial3d, StandardMaterial},
+    shape::Sphere,
     transform::components::Transform,
 };
 
 use bevy_mesh::{Mesh, Mesh3d};
-use bevy_picking::events::{Out, Over, Pointer};
+use bevy_picking::events::{PointerOut, PointerOver};
 use cgmath::Point3;
 
 use crate::{
@@ -48,7 +48,13 @@ pub struct TissueSpawnsCell {
     pub hormones: Phytohormones,
 }
 
-pub fn handle_cell_spawn_event(
+#[derive(EntityEvent)]
+pub struct CellSpawned {
+    pub entity: Entity,
+    pub tissue: Entity,
+}
+
+pub fn handle_tissue_spawns_cell_event(
     tissue_spawns_cell: On<TissueSpawnsCell>,
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -67,7 +73,8 @@ pub fn handle_cell_spawn_event(
     match &*app_state {
         ApplicationState::Running(app_state) => {
             let tissue_spawns_cell = tissue_spawns_cell.event();
-            let (mut tissue, tissue_selected) = tissue_query.get_mut(tissue_spawns_cell.entity).unwrap();
+            let (mut tissue, tissue_selected) =
+                tissue_query.get_mut(tissue_spawns_cell.entity).unwrap();
             let (organ, _) = organ_query.get(tissue.organ_ref).unwrap();
             let material = if tissue_selected.0 && app_state.level == Level::Tissues {
                 selected_matl.clone()
@@ -99,17 +106,21 @@ pub fn handle_cell_spawn_event(
                     },
                     Selected(false),
                 ))
-                .observe(selection::update_material_on::<Pointer<Over>>(
+                .observe(selection::update_material_on::<PointerOver>(
                     hover_matl.clone(),
                     hover_matl.clone(),
                 ))
-                .observe(selection::update_material_on::<Pointer<Out>>(
+                .observe(selection::update_material_on::<PointerOut>(
                     selected_matl.clone(),
                     white_matl.clone(),
                 ))
                 .observe(selection::selection_on_mouse_released)
                 .id();
             tissue.cell_refs.push(cell_entity);
+            commands.trigger(CellSpawned {
+                entity: cell_entity,
+                tissue: tissue_spawns_cell.entity,
+            });
         }
     }
 }
@@ -119,7 +130,7 @@ pub fn handle_cell_division_events(
     mut cell_query: Query<(&mut Cell, &mut CellInformation<f32>, &Selected)>,
     tissue_query: Query<&Tissue>,
     sim_time: Res<SimulationTime>,
-    mut commands: Commands
+    mut commands: Commands,
 ) {
     let event = cell_division.event();
     if let Ok((mut parent_cell, mut cell_info, _)) = cell_query.get_mut(event.entity) {
@@ -178,7 +189,7 @@ pub fn handle_cell_differentiation_events(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut commands: Commands,
     app_state: Res<ApplicationState>,
-    plant_state: Res<PlantState>
+    plant_state: Res<PlantState>,
 ) {
     let white_matl = materials.add(Color::WHITE);
     let selected_matl = materials.add(Color::from(bevy::color::palettes::tailwind::YELLOW_300));

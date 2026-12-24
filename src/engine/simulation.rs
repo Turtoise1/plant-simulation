@@ -63,7 +63,7 @@ pub fn update(
     )>,
     tissue_query: Query<&Tissue>,
     sim_time: Res<SimulationTime>,
-    mut commands: Commands
+    mut commands: Commands,
 ) {
     // update cell volume and hormones
     for (_, mut transform, mut cell, mut info, overlapping_cells) in &mut cell_query {

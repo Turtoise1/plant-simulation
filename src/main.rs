@@ -110,7 +110,7 @@ fn main() {
         .add_observer(tissue::update_central_cell)
         .add_observer(cell_events::handle_cell_division_events)
         .add_observer(cell_events::handle_cell_differentiation_events)
-        .add_observer(cell_events::handle_cell_spawn_event)
+        .add_observer(cell_events::handle_tissue_spawns_cell_event)
         .add_observer(cell_events::handle_hormone_flow_events)
         .add_observer(selection::handle_select_cell_event)
         .add_observer(selection::handle_select_tissue_event)

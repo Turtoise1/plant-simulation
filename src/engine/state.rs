@@ -1,9 +1,14 @@
 use std::{path::Path, sync::Arc};
 
 use bevy::{
-    app::Plugin, ecs::{
-        entity::Entity, event::Event, resource::Resource, system::{Commands, Query, Res, ResMut},
-    }, input::{ButtonInput, keyboard::KeyCode},
+    app::Plugin,
+    ecs::{
+        entity::Entity,
+        event::Event,
+        resource::Resource,
+        system::{Commands, Query, Res, ResMut},
+    },
+    input::{keyboard::KeyCode, ButtonInput},
 };
 use notify::{RecursiveMode, Watcher};
 
@@ -130,7 +135,7 @@ impl ApplicationState {
 pub fn handle_tab_to_switch_modes(
     keyboard_input: Res<ButtonInput<KeyCode>>,
     mut state: ResMut<ApplicationState>,
-    mut commands: Commands
+    mut commands: Commands,
 ) {
     if keyboard_input.just_pressed(KeyCode::Tab) {
         match &mut *state {
